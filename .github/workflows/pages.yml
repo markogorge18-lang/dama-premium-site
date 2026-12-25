@@ -1,0 +1,45 @@
+name: Deploy site to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - name: Unzip site
+        shell: bash
+        run: |
+          set -e
+          mkdir -p extracted _site
+          unzip -q -o dama-premium-web-site.zip -d extracted
+          find extracted -maxdepth 3 -type f | head -n 100
+          INDEX=$(find extracted -name index.html | awk '{n=gsub(/\//,"/"); print n, $0}' | sort -n | head -n 1 | cut -d' ' -f2-)
+          if [ -z "$INDEX" ]; then echo 'index.html not found in zip'; exit 1; fi
+          echo "Using $INDEX"
+          SRC=$(dirname "$INDEX")
+          cp -a "$SRC"/. _site/
+          ls -la _site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
